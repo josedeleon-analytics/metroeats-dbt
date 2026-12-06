@@ -8,7 +8,8 @@ cleaned AS (
     SELECT
         CAST(restaurant_id AS INT64)                    AS restaurant_id,
         TRIM(restaurant_name)                           AS restaurant_name,  -- removes trailing space ("nonna's kitchen ")
-        INITCAP(TRIM(cuisine))                          AS cuisine,          -- "sushi" -> "Sushi"
+        CASE WHEN UPPER(TRIM(cuisine)) = 'BBQ' THEN 'BBQ'
+             ELSE INITCAP(TRIM(cuisine)) END            AS cuisine,          -- "sushi" -> "Sushi", keeps "BBQ"
         LPAD(CAST(zip AS STRING), 5, '0')               AS zip,              -- restore leading zero
         INITCAP(TRIM(city))                             AS city,
         UPPER(TRIM(state))                              AS state,
