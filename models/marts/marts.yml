@@ -1,0 +1,133 @@
+version: 2
+
+models:
+  - name: dim_customer
+    description: "Customer dimension, hybrid SCD: Type 2 on loyalty_tier and location, Type 1 on names and contact data."
+    columns:
+      - name: customer_key
+        description: >
+          Surrogate key, one per customer version. Must be unique: a duplicate version row
+          would match the same order twice in the point-in-time join and inflate net revenue
+          by loyalty tier and by city.
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_restaurant
+    description: "Restaurant dimension, hybrid SCD: Type 2 on commission_rate, Type 1 on name, cuisine and location."
+    columns:
+      - name: restaurant_key
+        description: >
+          Surrogate key, one per restaurant version. Must be unique: a duplicate would join each
+          order line twice and double commission_amount, MetroEats' own platform revenue.
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_menu_item
+    description: "Menu item dimension, Type 1 (150 items)."
+    columns:
+      - name: item_key
+        description: >
+          Surrogate key. A duplicate item row would fan out every order line of that item and
+          overstate quantity and revenue by item category.
+        data_tests:
+          - unique
+      - name: item_category
+        description: >
+          The raw orders export had 15 casing variants for 5 categories. Any value outside the
+          5 standardized labels would split revenue-by-category charts into phantom groups.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Appetizer', 'Entree', 'Side', 'Dessert', 'Drink']
+
+  - name: dim_driver
+    description: "Driver dimension, Type 1 (30 drivers)."
+    columns:
+      - name: driver_key
+        description: >
+          Surrogate key. A duplicate driver row would fan out that driver's deliveries and
+          overstate tips and order counts in driver performance rankings.
+        data_tests:
+          - unique
+
+  - name: dim_date
+    description: "Calendar dimension, one row per day for full years 2024-2025 (731 rows)."
+    columns:
+      - name: date_key
+        description: >
+          YYYYMMDD key. A duplicate date would double every order placed that day and break
+          monthly revenue trends and running totals.
+        data_tests:
+          - unique
+
+  - name: fct_order_lines
+    description: "Order line fact table. Grain: one row per menu item line within one order (5,011 rows)."
+    columns:
+      - name: order_line_key
+        description: >
+          Primary key of the fact table. A duplicate would count the same line twice in every
+          SUM of gross_amount, net_amount and tip_allocated.
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_key
+        description: >
+          FK to dim_customer, resolved with a point-in-time join on the order date. A NULL means
+          an order fell outside every version's effective dates (e.g. the 1900-01-01 rule broke);
+          those lines would vanish from every customer, tier and city report.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: restaurant_key
+        description: >
+          FK to dim_restaurant. A NULL would also leave commission_amount NULL, understating
+          platform revenue; an orphan key would drop the line from revenue-by-cuisine reports.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_restaurant')
+                field: restaurant_key
+      - name: item_key
+        description: >
+          FK to dim_menu_item. An orphan key would drop the line from item and category analysis
+          while still counting it in total revenue, so category totals would not reconcile.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_menu_item')
+                field: item_key
+      - name: driver_key
+        description: >
+          FK to dim_driver. An orphan key would hide deliveries from driver rankings and tip
+          analysis.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_driver')
+                field: driver_key
+      - name: date_key
+        description: >
+          FK to dim_date. An order outside the 2024-2025 calendar would have no matching date
+          row and disappear from every monthly trend and year-to-date total.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: order_status
+        description: >
+          Degenerate dimension. Revenue measures filter order_status = 'Delivered'; an
+          unexpected value would silently fall out of that filter.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Delivered', 'Cancelled']

@@ -1,0 +1,27 @@
+version: 2
+
+data_tests:
+  - name: assert_tip_allocation_reconciles
+    description: >
+      The tip is recorded once per order and allocated to lines by gross amount, with the largest
+      line absorbing the rounding remainder. If allocated tips did not sum back to the order tip,
+      SUM(tip_allocated) in fct_order_lines would overstate or understate total tips, recreating
+      the double-counting risk predicted in Milestone 1.
+
+  - name: assert_one_current_version_per_customer
+    description: >
+      Each customer must have exactly one is_current version in dim_customer. Zero current rows
+      would hide the customer from "current tier" reports; two current rows would make the
+      point-in-time join match an order twice and double that customer's revenue.
+
+  - name: assert_discount_not_above_gross
+    description: >
+      Discount is treated as a dollar amount (documented assumption). A discount larger than the
+      line's gross amount would produce negative net_amount; it would also signal that the dollar
+      assumption is wrong and discount is really a percentage.
+
+  - name: assert_no_commission_on_cancelled
+    description: >
+      commission_amount measures what MetroEats earned. Cancelled orders earn nothing, so a non-zero
+      value would overstate platform revenue whenever an analyst sums commission without filtering
+      order_status, which is the exact risk this rule removes from the fact table.

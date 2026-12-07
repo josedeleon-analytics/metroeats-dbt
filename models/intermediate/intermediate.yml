@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: int_order_lines
+    description: "Business rules at order-line grain: restaurant mapping, outlier flag, surrogate key and tip allocation (5,011 rows)."
+    columns:
+      - name: order_line_key
+        description: >
+          Surrogate key built from order_id, item_id and line_seq, because (order_id, item_id)
+          repeats 23 times in the source. If it were not unique, fct_order_lines would inherit
+          duplicate keys and any join on this key would double-count gross and net revenue.
+        data_tests:
+          - unique
+          - not_null
+
+  - name: int_restaurants_deduped
+    description: "One row per real restaurant (40 rows): duplicates 41/42 removed through the seed mapping."
+    columns:
+      - name: restaurant_id
+        description: >
+          unique_key of snap_restaurants. If the seed mapping stopped removing 41/42, Nonna's
+          Kitchen and Sakura House would appear twice, the snapshot would track duplicate keys
+          and revenue by restaurant would be split across two rows for the same business.
+        data_tests:
+          - unique
+          - not_null

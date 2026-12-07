@@ -1,0 +1,57 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: "Cleaned customers, one row per customer (200 rows). Source of snap_customers."
+    columns:
+      - name: customer_id
+        description: >
+          Natural key and the unique_key of snap_customers. Must be unique and not null:
+          a duplicate would make the snapshot track two rows under one key, creating false
+          Type 2 versions and duplicate dim_customer rows that fan out fct_order_lines joins.
+        data_tests:
+          - unique
+          - not_null
+      - name: loyalty_tier
+        description: >
+          Tracked by the Type 2 snapshot. Only the three program tiers are allowed: an
+          uncleaned value such as 'gold' would be read as a change, open a false new version
+          and split revenue-by-tier reports across two labels for the same tier.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Bronze', 'Silver', 'Gold']
+
+  - name: stg_orders
+    description: "Cleaned order lines, one row per order line (5,011 rows)."
+    columns:
+      - name: order_status
+        description: >
+          Revenue queries filter order_status = 'Delivered'. The raw data had 5 casing
+          variants; any variant that survives cleaning (e.g. 'DELIVERED') would be silently
+          excluded by that filter and understate net revenue.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Delivered', 'Cancelled']
+      - name: payment_method
+        description: >
+          Standardized from card/Card/paypal/PayPal/apple_pay. A leftover variant would split
+          one payment method into two groups and misstate payment-mix analysis in the dashboard.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Card', 'PayPal', 'Apple Pay']
+
+  - name: stg_restaurants
+    description: "Cleaned restaurants, one row per source restaurant (42 rows, duplicates merged in intermediate)."
+    columns:
+      - name: cuisine
+        description: >
+          Standardized cuisine labels ('sushi' and 'Sushi' were separate values in raw data).
+          An unexpected label would create a phantom cuisine and split revenue-by-cuisine results.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['BBQ', 'Burgers', 'Indian', 'Mexican', 'Pizza', 'Ramen', 'Salads', 'Sushi', 'Thai', 'Vegan']
