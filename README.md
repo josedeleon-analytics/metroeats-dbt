@@ -186,6 +186,7 @@ graph LR
     int_restaurants_deduped --> dim_restaurant
     stg_menu_items --> dim_menu_item
     stg_drivers --> dim_driver
+    int_order_lines --> dim_driver
     int_order_lines --> fct_order_lines
     dim_customer --> fct_order_lines
     dim_restaurant --> fct_order_lines
@@ -193,7 +194,9 @@ graph LR
     dim_driver --> fct_order_lines
 ```
 
-`dim_date` reads no table (it is generated with a date function), so it has no upstream node. The fact computes `date_key` directly, and a `relationships` test enforces the link. The interactive lineage is available in dbt Cloud or with `dbt docs generate` and `dbt docs serve`.
+![dbt lineage in dbt Cloud](docs/images/03_dbt_dag.png)
+
+`dim_driver` also reads `int_order_lines` to measure `tenure_band` on the last day of the order data. `dim_date` reads no table (it is generated with a date function), so it has no upstream node. The fact computes `date_key` directly, and a `relationships` test enforces the link. The interactive lineage is available in dbt Cloud or with `dbt docs generate` and `dbt docs serve`.
 
 ### Key design decisions in the pipeline
 
